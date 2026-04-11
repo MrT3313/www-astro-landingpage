@@ -19,7 +19,8 @@ export const EmploymentNodeSchema = z.object({
     company_subtitle: z.string().optional(),
     title: z.string().min(1, 'Job title is required'),
     industry: z.string().optional(),
-    summary: z.array(z.string()).optional()
+    summary: z.array(z.string()).optional(),
+    year: z.string().optional(),
   })).min(1, 'At least one role is required'),
   position: z.enum(['left', 'right'])
 });

@@ -101,6 +101,18 @@ const EmploymentNode: React.FC<EmploymentNodeProps> = ({ node, index }) => {
                   {role.industry}
                 </div>
               )}
+
+              {/* Year Badge */}
+              {role.year && (
+                <div className={cx(
+                  'inline-block mt-2 px-2 py-[3px] rounded year-badge',
+                  'bg-icon-bg border border-icon',
+                  'text-[10px] text-icon-color',
+                  'uppercase tracking-[1px]',
+                )}>
+                  {role.year}
+                </div>
+              )}
             </div>
           ))}
         </div>
