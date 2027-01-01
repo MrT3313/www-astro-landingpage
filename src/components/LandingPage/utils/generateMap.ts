@@ -69,6 +69,8 @@ export function generateMap(grid: Grid, terminal: Bounds, iconCount: number): Gr
     randomWalls.push([x, y]);
   }
 
-  // 3. Place start and end on open cells
-  return { iconPositions, randomWalls, searchWalls, start: getRandomOpenPoint(), end: getRandomOpenPoint() };
+  // 3. Place start and end on different open cells
+  const start = getRandomOpenPoint();
+  blocked.add(key(start.x, start.y));
+  return { iconPositions, randomWalls, searchWalls, start, end: getRandomOpenPoint() };
 }
