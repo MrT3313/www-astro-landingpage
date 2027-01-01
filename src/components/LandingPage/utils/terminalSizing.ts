@@ -59,7 +59,7 @@ const TERMINAL_CONFIG: Record<BreakpointName, BreakpointConfig> = {
     // < 640px - phones portrait
     xs: {
         marginCols: 3,
-        minCols: 8,
+        minCols: 10,
         maxCols: null,
         marginRows: 2,
         minRows: 10,

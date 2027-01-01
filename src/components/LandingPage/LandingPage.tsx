@@ -1,9 +1,14 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import MockTerminal from './MockTerminal';
 import { AStarSearch } from '../../algorithms/search/index';
+import ComparisonPanel from './ComparisonPanel';
+import LocalArea from './LocalArea';
+import { useSearchAverage } from './hooks/useSearchAverage';
 import { calculateTerminalBounds } from './utils/terminalSizing';
+import { generateMap } from './utils/generateMap';
+import { compareSearches, type Comparison } from './utils/compareSearches';
 import type { Node, Grid, Wall } from '../../algorithms/search/types/index';
-import { Github, Linkedin, Mail, FileText, type LucideIcon } from 'lucide-react';
+import { Github, Linkedin, Mail, FileText, Route, type LucideIcon } from 'lucide-react';
 import cx from 'classnames';
 
 interface LandingPageProps {
@@ -11,12 +16,12 @@ interface LandingPageProps {
   searchAlgorithm?: typeof AStarSearch;
 }
 
-interface SocialNode {
+interface IconNode {
   id: string;
   x: number;
   y: number;
   icon: LucideIcon;
-  url: string;
+  url?: string; // Without one, the icon opens the comparison panel
   label: string;
 }
 
@@ -28,6 +33,12 @@ const SOCIAL_LINKS = [
   // { id: 'resume', icon: FileText, url: '/resume.pdf', label: 'Resume' },
 ];
 
+// Everything that gets a 2x2 spot on the grid
+const GRID_ICONS: Omit<IconNode, 'x' | 'y'>[] = [
+  ...SOCIAL_LINKS,
+  { id: 'comparison', icon: Route, label: 'How this search works' },
+];
+
 export default function LandingPage({ debug = false, searchAlgorithm = AStarSearch }: LandingPageProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
@@ -37,13 +48,14 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
   
   // State for grid items
   const [dynamicWalls, setDynamicWalls] = useState<Wall[]>([]);
-  const [socialNodes, setSocialNodes] = useState<SocialNode[]>([]);
+  const [iconNodes, setIconNodes] = useState<IconNode[]>([]);
   const [terminalBounds, setTerminalBounds] = useState({ x: 0, y: 0, width: 0, height: 0 });
   
   const [startPoint, setStartPoint] = useState<Node | null>(null);
   const [endPoint, setEndPoint] = useState<Node | null>(null);
   const [searchedNodes, setSearchedNodes] = useState<Node[]>([]);
   const [finalPath, setFinalPath] = useState<Node[]>([]);
+  const [comparison, setComparison] = useState<Comparison | null>(null);
   const [isWiping, setIsWiping] = useState(false);
   const [searchSpeed, setSearchSpeed] = useState(250);
   const [pathSpeed, setPathSpeed] = useState(100);
@@ -56,6 +68,17 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
   const [currentSearchIndex, setCurrentSearchIndex] = useState(0);
   const [currentPathIndex, setCurrentPathIndex] = useState(0);
   
+  // Comparison panel. The average is only worked out once someone has opened it.
+  const [isPanelOpen, setIsPanelOpen] = useState(false);
+  const [hasOpenedPanel, setHasOpenedPanel] = useState(false);
+  const searchAverage = useSearchAverage(grid, GRID_ICONS.length, searchAlgorithm, hasOpenedPanel);
+
+  const openPanel = () => {
+    setIsPanelOpen(true);
+    setHasOpenedPanel(true);
+  };
+  const closePanel = useCallback(() => setIsPanelOpen(false), []);
+
   // Phase control
   const [phase, setPhase] = useState('SETUP');
   const hasStartedRef = useRef(false);
@@ -135,7 +158,7 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
           setPhase('SETUP');
           setSearchedNodes([]);
           setFinalPath([]);
-          setSocialNodes([]);
+          setIconNodes([]);
           setIsWiping(false);
           setCurrentSearchIndex(0);
           setCurrentPathIndex(0);
@@ -163,10 +186,6 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
     }
   }, [grid]);
 
-  const isWall = (x: number, y: number, walls: Wall[]) => {
-    return walls.some(([wx, wy]: Wall) => wx === x && wy === y);
-  };
-
   // SETUP - only runs once when grid is ready
   useEffect(() => {
     if (phase !== 'SETUP') return;
@@ -185,117 +204,26 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
     const currentTerminalBounds = calculateTerminalBounds(grid, window.innerWidth);
     setTerminalBounds(currentTerminalBounds);
     
-    // Helper to check if a specific cell is inside the terminal
-    const isInCurrentTerminal = (x: number, y: number) => {
-      return x >= currentTerminalBounds.x && x < currentTerminalBounds.x + currentTerminalBounds.width &&
-             y >= currentTerminalBounds.y && y < currentTerminalBounds.y + currentTerminalBounds.height;
-    };
-
-    // Helper to check if a 2x2 area is clear (not terminal, not wall)
-    const isAreaClear = (x: number, y: number, currentWalls: Wall[]) => {
-      // Check bounds
-      if (x + 1 >= grid.cols || y + 1 >= grid.rows) return false;
-      
-      const points = [
-        { x, y }, { x: x + 1, y }, 
-        { x, y: y + 1 }, { x: x + 1, y: y + 1 }
-      ];
-
-      return points.every(p => 
-        !isInCurrentTerminal(p.x, p.y) && 
-        !isWall(p.x, p.y, currentWalls)
-      );
-    };
-    
-    const randomWalls: Wall[] = [];
-    const socialBlockers: Wall[] = []; // These are walls ONLY for pathfinding, not for rendering
-    const placedSocialNodes: SocialNode[] = [];
-
-    // 2. Place Social Icons First
-    SOCIAL_LINKS.forEach(link => {
-      let attempts = 0;
-      let placed = false;
-      
-      while (!placed && attempts < 500) {
-        // Random position (ensure room for 2x2)
-        const x = Math.floor(Math.random() * (grid.cols - 1));
-        const y = Math.floor(Math.random() * (grid.rows - 1));
-        
-        // We check against 'randomWalls' (empty now) and 'socialBlockers'
-        if (isAreaClear(x, y, [...randomWalls, ...socialBlockers])) {
-          // Place the node
-          placedSocialNodes.push({
-            ...link,
-            x,
-            y
-          });
-          
-          socialBlockers.push([x, y] as Wall);
-          socialBlockers.push([x + 1, y] as Wall);
-          socialBlockers.push([x, y + 1] as Wall);
-          socialBlockers.push([x + 1, y + 1] as Wall);
-          
-          placed = true;
-        }
-        attempts++;
-      }
-    });
-
-    setSocialNodes(placedSocialNodes);
-
-    // 3. Fill remaining space with random walls
-    const totalCells = grid.cols * grid.rows;
-    const terminalCells = currentTerminalBounds.width * currentTerminalBounds.height;
-    const socialCells = placedSocialNodes.length * 4; 
-    
-    const availableCells = totalCells - terminalCells - socialCells;
-    const numRandomWalls = Math.floor(availableCells * 0.30);
-    
-    const getRandomPointInCurrentGrid = (existingObstacles: Wall[]) => {
-      let x, y;
-      let attempts = 0;
-      do {
-        x = Math.floor(Math.random() * grid.cols);
-        y = Math.floor(Math.random() * grid.rows);
-        attempts++;
-      } while ((isInCurrentTerminal(x, y) || isWall(x, y, existingObstacles)) && attempts < 1000);
-      return { x, y };
-    };
-
-    // We generate walls, ensuring they don't hit socialBlockers
-    for (let i = 0; i < numRandomWalls; i++) {
-      const point = getRandomPointInCurrentGrid([...randomWalls, ...socialBlockers]);
-      randomWalls.push([point.x, point.y] as Wall);
+    // 2. Generate maps until one has a path
+    let map = generateMap(grid, currentTerminalBounds, GRID_ICONS.length);
+    let searches = compareSearches(map, grid, searchAlgorithm);
+    for (let attempts = 1; !searches && attempts < 50; attempts++) {
+      map = generateMap(grid, currentTerminalBounds, GRID_ICONS.length);
+      searches = compareSearches(map, grid, searchAlgorithm);
     }
-    
-    // Only set the random walls to state (these are the ones that will render gray)
-    setDynamicWalls(randomWalls);
-    
-    // 4. Place Start and End points (avoiding all obstacles)
-    const allObstacles = [...randomWalls, ...socialBlockers];
-    const start = getRandomPointInCurrentGrid(allObstacles);
-    const end = getRandomPointInCurrentGrid(allObstacles);
-    
-    setStartPoint(start);
-    setEndPoint(end);
+
+    setIconNodes(map.iconPositions.map((position, i) => ({ ...GRID_ICONS[i], ...position })));
+    setDynamicWalls(map.randomWalls);
+    setStartPoint(map.start);
+    setEndPoint(map.end);
     setSearchedNodes([]);
     setFinalPath([]);
+    setComparison(searches?.comparison ?? null);
     setIsWiping(false);
     setCurrentSearchIndex(0);
     setCurrentPathIndex(0);
 
-    // 5. Run Search
-    // Combine ALL obstacles: random walls + icon hidden walls + terminal walls
-    const fullWallSetForSearch: Wall[] = [...allObstacles, ...Array.from({ length: currentTerminalBounds.height }, (_, i) => 
-      Array.from({ length: currentTerminalBounds.width }, (_, j) => 
-        [currentTerminalBounds.x + j, currentTerminalBounds.y + i] as Wall
-      )
-    ).flat()];
-    
-    const pathFinder = new searchAlgorithm(grid, fullWallSetForSearch);
-    const result = pathFinder.findPath(start, end, grid.cols, grid.rows);
-    
-    if (result.path.length === 0) {
+    if (!searches) {
       if (debug) console.log('❌ No path found, retrying...');
       hasStartedRef.current = false;
       setTimeout(() => {
@@ -307,8 +235,8 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
 
     if (debug) console.log('✅ Path found!');
     
-    allSearchStepsRef.current = result.searchSteps;
-    allPathNodesRef.current = result.path;
+    allSearchStepsRef.current = searches.result.searchSteps;
+    allPathNodesRef.current = searches.result.path;
 
     setPhase('SEARCHING');
 
@@ -381,6 +309,7 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
   useEffect(() => {
     if (phase !== 'PAUSE') return;
     if (isResizing) return;
+    if (isPanelOpen) return; // Hold the finished map while someone is reading about it
     
     const timer = setTimeout(() => {
       setPhase('WIPE');
@@ -388,7 +317,7 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
     }, 2000);
     
     return () => clearTimeout(timer);
-  }, [phase, isResizing]);
+  }, [phase, isResizing, isPanelOpen]);
 
   // WIPE - clear and restart
   useEffect(() => {
@@ -451,6 +380,9 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
     };
   }, []);
 
+  // This map's comparison is only revealed once its path has been drawn
+  const revealedComparison = phase === 'PAUSE' || phase === 'WIPE' ? comparison : null;
+
   return (
     <div 
       ref={containerRef}
@@ -495,8 +427,13 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
             />
           ))}
           
-          {/* Social Icons - Rendered over the grid */}
-          {socialNodes.map((node) => {
+          {/* Local area - what the search counts as near the target */}
+          {isPanelOpen && endPoint && !isWiping && (
+            <LocalArea target={endPoint} grid={grid} cellWidth={cellWidth} cellHeight={cellHeight} />
+          )}
+
+          {/* Icons - Rendered over the grid */}
+          {iconNodes.map((node) => {
             const Icon = node.icon;
             return (
               <foreignObject
@@ -513,8 +450,10 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
                   overflow: 'visible'
                 }}
               >
-                <div 
-                  onClick={() => window.open(node.url, '_blank')}
+                <button 
+                  type="button"
+                  aria-label={node.label}
+                  onClick={() => node.url ? window.open(node.url, '_blank') : openPanel()}
                   className="w-full h-full flex items-center justify-center cursor-pointer group relative"
                   style={{ overflow: 'visible' }}
                 >
@@ -522,13 +461,16 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
                   <div className={cx(
                     "absolute", 
                     "inset-0", 
-                    "bg-[#fff]/70", 
+                    node.url ? "bg-[#fff]/70" : "bg-black border border-mock-terminal-border", 
                     "rounded-sm")} 
                   />
                   
                   {/* The Icon */}
                   <Icon 
-                    className="relative z-10 w-8 h-8 text-black group-hover:scale-110 transition-all duration-200" 
+                    className={cx(
+                      "relative z-10 w-8 h-8 group-hover:scale-110 transition-all duration-200",
+                      node.url ? "text-black" : "text-text-neon-green"
+                    )}
                     strokeWidth={1.5}
                   />
                   
@@ -536,10 +478,28 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
                   <div className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 text-xs text-white opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap bg-black px-2.5 py-1.5 rounded shadow-lg z-50">
                     {node.label}
                   </div>
-                </div>
+                </button>
               </foreignObject>
             );
           })}
+
+          {/* Skipped nodes - searched by raw A* but not by ours */}
+          {isPanelOpen && revealedComparison?.skipped.map((node) => (
+            <rect
+              key={`skipped-${node.x}-${node.y}`}
+              x={node.x * cellWidth + cellWidth * 0.1}
+              y={node.y * cellHeight + cellHeight * 0.1}
+              width={cellWidth * 0.8}
+              height={cellHeight * 0.8}
+              fill="none"
+              stroke="var(--color-grid-cell-skipped)"
+              strokeWidth="1.5"
+              strokeDasharray="3 3"
+              rx="2"
+              className="skipped-node"
+              style={{ opacity: isWiping ? 0 : 1 }}
+            />
+          ))}
 
           {/* Searched nodes */}
           {searchedNodes.map((node, idx) => {
@@ -633,6 +593,17 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
         cellHeight={cellHeight} 
       />
 
+      {isPanelOpen && (
+        <ComparisonPanel
+          terminalBounds={terminalBounds}
+          cellWidth={cellWidth}
+          cellHeight={cellHeight}
+          comparison={revealedComparison}
+          average={searchAverage}
+          onClose={closePanel}
+        />
+      )}
+
       <div className="absolute bottom-8 left-1/2 transform -translate-x-1/2 z-30">
         <div 
           className="scroll-indicator"
@@ -683,6 +654,15 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
             stroke: var(--color-grid-cell-selected);
             filter: brightness(1);
           }
+        }
+        
+        @keyframes skippedFade {
+          0% { stroke-opacity: 0; }
+          100% { stroke-opacity: 1; }
+        }
+        
+        .skipped-node {
+          animation: skippedFade 0.8s ease-out;
         }
         
         @keyframes pathPulse {
