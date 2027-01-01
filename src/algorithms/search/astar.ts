@@ -20,11 +20,14 @@ export function getLocalRadius(cols: number, rows: number): number {
 export class AStarSearch {
   private grid: Grid;
   private walls: Set<string>;
+  private stayLocal: boolean;
   private searchSteps: Node[];
 
-  constructor(grid: Grid, walls: Wall[]) {
+  // Without stayLocal, the tie-break is the only change from raw A*
+  constructor(grid: Grid, walls: Wall[], stayLocal = true) {
     this.grid = grid;
     this.walls = new Set(walls.map(([x, y]) => `${x},${y}`));
+    this.stayLocal = stayLocal;
     this.searchSteps = [];
   }
 
@@ -61,7 +64,7 @@ export class AStarSearch {
 
       // Prefer the best node near the goal, otherwise take the best node overall
       const maxLocalFScore = (fScore.get(key(openSet[0])) ?? Infinity) + maxDetour;
-      const localIndex = openSet.findIndex(n =>
+      const localIndex = openSet.findIndex(n => this.stayLocal &&
         this.heuristic(n, end) <= localRadius && (fScore.get(key(n)) ?? Infinity) <= maxLocalFScore
       );
       const [current] = openSet.splice(Math.max(localIndex, 0), 1);

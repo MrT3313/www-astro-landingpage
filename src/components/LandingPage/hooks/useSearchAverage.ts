@@ -7,13 +7,11 @@ import { compareSearches } from '../utils/compareSearches';
 const MAP_COUNT = 100;
 const BURST_MS = 8; // Half a frame, so the animation stays smooth
 
-export interface SearchAverage {
-  explored: number;
-  rawExplored: number;
-  percentShortest: number;
-}
+const SEARCHES = ['raw', 'tieBreak', 'ours'] as const;
 
-// Compares both searches on random maps of the visitor's grid size. Runs in short
+export type SearchAverage = Record<typeof SEARCHES[number], { explored: number; percentShortest: number }>;
+
+// Compares the searches on random maps of the visitor's grid size. Runs in short
 // bursts so the page stays responsive, and returns null until all are done.
 export function useSearchAverage(
   grid: Grid,
@@ -29,9 +27,8 @@ export function useSearchAverage(
 
     const terminal = calculateTerminalBounds(grid, window.innerWidth);
     let maps = 0;
-    let explored = 0;
-    let rawExplored = 0;
-    let shortest = 0;
+    const explored = { raw: 0, tieBreak: 0, ours: 0 };
+    const shortest = { raw: 0, tieBreak: 0, ours: 0 };
     let timer: ReturnType<typeof setTimeout>;
 
     const runMap = () => {
@@ -40,9 +37,10 @@ export function useSearchAverage(
       // Maps without a path are skipped, same as on screen
       if (comparison) {
         maps++;
-        explored += comparison.explored;
-        rawExplored += comparison.rawExplored;
-        if (comparison.pathLength === comparison.rawPathLength) shortest++;
+        for (const search of SEARCHES) {
+          explored[search] += comparison[search].explored;
+          if (comparison[search].pathLength === comparison.raw.pathLength) shortest[search]++;
+        }
       }
     };
 
@@ -55,11 +53,11 @@ export function useSearchAverage(
       if (maps < MAP_COUNT) {
         timer = setTimeout(runBurst, 10);
       } else {
-        setAverage({
-          explored: Math.round(explored / maps),
-          rawExplored: Math.round(rawExplored / maps),
-          percentShortest: Math.round((shortest / maps) * 100),
+        const getAverage = (search: typeof SEARCHES[number]) => ({
+          explored: Math.round(explored[search] / maps),
+          percentShortest: Math.round((shortest[search] / maps) * 100),
         });
+        setAverage({ raw: getAverage('raw'), tieBreak: getAverage('tieBreak'), ours: getAverage('ours') });
       }
     };
 
