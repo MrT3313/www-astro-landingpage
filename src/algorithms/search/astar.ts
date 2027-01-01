@@ -34,8 +34,11 @@ export class AStarSearch {
     fScore.set(key(start), this.heuristic(start, end));
 
     while (openSet.length > 0) {
-      // Select node with lowest f_cost
-      openSet.sort((a, b) => (fScore.get(key(a)) ?? Infinity) - (fScore.get(key(b)) ?? Infinity));
+      // Select node with lowest f_cost; on a tie, the one with the lowest h_cost (closest to goal)
+      openSet.sort((a, b) =>
+        (fScore.get(key(a)) ?? Infinity) - (fScore.get(key(b)) ?? Infinity) ||
+        this.heuristic(a, end) - this.heuristic(b, end)
+      );
       const current = openSet.shift()!;
       
       closedSet.add(key(current));
