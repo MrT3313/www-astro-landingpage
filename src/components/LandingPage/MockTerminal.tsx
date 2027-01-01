@@ -53,7 +53,7 @@ function RotatingTitle({ cellWidth, terminalWidth }: RotatingTitleProps) {
   }, [displayText, isTyping, currentIndex]);
 
   return (
-    <p className={cx("tracking-wide text-lg", "text-terminal-output")}>
+    <p className={cx("tracking-wide text-lg leading-6 sm:leading-7", "text-terminal-output")}>
       {displayText}
       <span className="animate-pulse">▌</span>
     </p>
@@ -65,13 +65,15 @@ interface MockTerminalProps {
   cellWidth: number;
   cellHeight: number;
   debug?: boolean;
+  children?: React.ReactNode;
 }
 
 export default function MockTerminal({ 
   terminalBounds, 
   cellWidth, 
   cellHeight, 
-  debug = false 
+  debug = false,
+  children
 }: MockTerminalProps) {
   if (terminalBounds.width === 0) {
     return null;
@@ -126,7 +128,7 @@ export default function MockTerminal({
         </div>
 
         <div className={cx("flex flex-col flex-1", "justify-center", "pl-4 pr-4",)}>
-          <div className="space-y-3">
+          <div className="space-y-2 sm:space-y-3">
             <div className="space-y-0">
               <div className="text-terminal-command text-sm">$ whoami</div>
               <h1 className="text-white font-bold tracking-tight leading-tight text-2xl sm:text-3xl md:text-4xl lg:text-5xl xl:text-6xl">
@@ -138,6 +140,8 @@ export default function MockTerminal({
               <div className="text-terminal-command text-sm">$ reedturgeon --title</div>
               <RotatingTitle cellWidth={cellWidth} terminalWidth={terminalBounds.width} />
             </div>
+
+            {children}
           </div>
         </div>
       </div>
