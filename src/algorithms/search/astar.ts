@@ -1,6 +1,14 @@
 import { getNeighbors } from './utils/index';
 import type { Node, Grid, Wall, PathResult } from './types/index';
 
+// Once the search is within LOCAL_RADIUS cells of the goal, it keeps exploring there
+// before going back to the rest of the grid.
+const LOCAL_RADIUS = 8;
+
+// ...but only while the local option's f_cost is within MAX_DETOUR of the best f_cost anywhere.
+// This also caps the final path at MAX_DETOUR steps longer than the shortest one.
+const MAX_DETOUR = 12;
+
 export class AStarSearch {
   private grid: Grid;
   private walls: Set<string>;
@@ -34,15 +42,24 @@ export class AStarSearch {
     fScore.set(key(start), this.heuristic(start, end));
 
     while (openSet.length > 0) {
-      // Select node with lowest f_cost; on a tie, the one with the lowest h_cost (closest to goal)
+      // Order by lowest f_cost; on a tie, the one with the lowest h_cost (closest to goal)
       openSet.sort((a, b) =>
         (fScore.get(key(a)) ?? Infinity) - (fScore.get(key(b)) ?? Infinity) ||
         this.heuristic(a, end) - this.heuristic(b, end)
       );
-      const current = openSet.shift()!;
+
+      // Prefer the best node near the goal, otherwise take the best node overall
+      const maxLocalFScore = (fScore.get(key(openSet[0])) ?? Infinity) + MAX_DETOUR;
+      const localIndex = openSet.findIndex(n =>
+        this.heuristic(n, end) <= LOCAL_RADIUS && (fScore.get(key(n)) ?? Infinity) <= maxLocalFScore
+      );
+      const [current] = openSet.splice(Math.max(localIndex, 0), 1);
       
-      closedSet.add(key(current));
-      this.searchSteps.push({ x: current.x, y: current.y });
+      // A revisited node is already on screen, so only record the first visit
+      if (!closedSet.has(key(current))) {
+        closedSet.add(key(current));
+        this.searchSteps.push({ x: current.x, y: current.y });
+      }
 
       if (current.x === end.x && current.y === end.y) {
         const path: Node[] = [];
@@ -56,13 +73,11 @@ export class AStarSearch {
       }
 
       for (const neighbor of getNeighbors(current, cols, rows, this.walls)) {
-        if (closedSet.has(key(neighbor))) {
-          continue;
-        }
-        
         const tentativeGScore = (gScore.get(key(current)) ?? Infinity) + 1;
         const currentGScore = gScore.get(key(neighbor)) ?? Infinity;
         
+        // Staying local can reach a node by a longer route first, so a visited node
+        // goes back in the open set if a shorter route to it turns up
         if (tentativeGScore < currentGScore) {
           cameFrom.set(key(neighbor), current);
           gScore.set(key(neighbor), tentativeGScore);
