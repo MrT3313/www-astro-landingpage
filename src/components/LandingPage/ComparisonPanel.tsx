@@ -28,18 +28,33 @@ function Label({ short, full }: { short: string; full: string }) {
   );
 }
 
-interface RowProps {
-  label: ReactNode;
-  ours: ReactNode;
-  raw: ReactNode;
+// How far ours is from raw A*, e.g. "-24%"
+function formatDifference(ours: number, raw: number) {
+  const percent = Math.round(((ours - raw) / raw) * 100);
+  return `${percent > 0 ? '+' : ''}${percent}%`;
 }
 
-function Row({ label, ours, raw }: RowProps) {
+interface RowProps {
+  label: ReactNode;
+  ours?: number; // Missing until the average is ready
+  raw?: number;
+  unit?: string;
+}
+
+function Row({ label, ours, raw, unit = '' }: RowProps) {
+  const isReady = ours !== undefined && raw !== undefined;
+
   return (
     <tr>
       <th scope="row" className="font-normal text-left md:min-w-[18ch]">{label}</th>
-      <td className="text-right pl-2 md:pl-6">{ours}</td>
-      <td className="text-right pl-2 md:pl-6">{raw}</td>
+      <td className="text-right pl-1 md:pl-6">
+        {isReady ? `${ours}${unit}` : '...'}{' '}
+        {/* Fixed width, so the values stay lined up */}
+        <span className="inline-block min-w-[4ch] text-white">
+          {isReady && formatDifference(ours, raw)}
+        </span>
+      </td>
+      <td className="text-right pl-1 md:pl-6">{raw === undefined ? '...' : `${raw}${unit}`}</td>
     </tr>
   );
 }
@@ -75,7 +90,7 @@ export default function ComparisonPanel({
         boxShadow: '0 0 20px var(--color-mock-terminal-shadow)',
       }}
     >
-      <div className="flex items-center justify-between pl-4 border-b border-mock-terminal-border">
+      <div className="flex items-center justify-between pl-3 md:pl-4 border-b border-mock-terminal-border">
         <span className="text-terminal-command text-sm">$ astar --compare</span>
         <button
           type="button"
@@ -88,7 +103,7 @@ export default function ComparisonPanel({
         </button>
       </div>
 
-      <div className="flex flex-col flex-1 justify-center gap-3 px-4 py-3 text-[11px] leading-4 md:text-sm md:leading-5 text-terminal-output">
+      <div className="flex flex-col flex-1 justify-center gap-3 px-3 md:px-4 py-3 text-[11px] leading-4 md:text-sm md:leading-5 text-terminal-output">
         <p>
           This is A*, tuned to finish looking{' '}
           <span className="text-grid-end-cell-border border-b border-dashed">near the target</span>
@@ -99,13 +114,13 @@ export default function ComparisonPanel({
           <thead>
             <tr className="text-white">
               <th scope="col" className="font-normal text-left">
-                {comparison ? 'this map' : <Label short="100-map avg" full="avg of 100 maps" />}
+                {comparison ? 'this map' : <Label short="avg of 100" full="avg of 100 maps" />}
               </th>
-              <th scope="col" className="font-normal text-right pl-2 md:pl-6">
+              <th scope="col" className="font-normal text-right pl-1 md:pl-6">
                 <Swatch className="bg-grid-cell-resting border-grid-cell-selected" />
                 ours
               </th>
-              <th scope="col" className="font-normal text-right pl-2 md:pl-6">
+              <th scope="col" className="font-normal text-right pl-1 md:pl-6">
                 <Swatch className="border-dashed border-grid-cell-skipped" />
                 raw A*
               </th>
@@ -114,16 +129,17 @@ export default function ComparisonPanel({
           <tbody>
             <Row
               label={<Label short="searched" full="squares searched" />}
-              ours={comparison?.explored ?? average?.explored ?? '...'}
-              raw={comparison?.rawExplored ?? average?.rawExplored ?? '...'}
+              ours={comparison?.explored ?? average?.explored}
+              raw={comparison?.rawExplored ?? average?.rawExplored}
             />
             {comparison ? (
               <Row label="path length" ours={comparison.pathLength} raw={comparison.rawPathLength} />
             ) : (
               <Row
                 label={<Label short="shortest" full="found shortest" />}
-                ours={average ? `${average.percentShortest}%` : '...'}
-                raw="100%" // Raw A* always finds a shortest path
+                ours={average?.percentShortest}
+                raw={100} // Raw A* always finds a shortest path
+                unit="%"
               />
             )}
           </tbody>
