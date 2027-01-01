@@ -15,12 +15,17 @@ export interface SearchAverage {
 
 // Compares both searches on random maps of the visitor's grid size. Runs in short
 // bursts so the page stays responsive, and returns null until all are done.
-export function useSearchAverage(grid: Grid, socialCount: number, searchAlgorithm: typeof AStarSearch) {
+export function useSearchAverage(
+  grid: Grid,
+  iconCount: number,
+  searchAlgorithm: typeof AStarSearch,
+  enabled: boolean
+) {
   const [average, setAverage] = useState<SearchAverage | null>(null);
 
   useEffect(() => {
     setAverage(null);
-    if (grid.cols === 0 || grid.rows === 0) return;
+    if (!enabled || grid.cols === 0 || grid.rows === 0) return;
 
     const terminal = calculateTerminalBounds(grid, window.innerWidth);
     let maps = 0;
@@ -30,7 +35,7 @@ export function useSearchAverage(grid: Grid, socialCount: number, searchAlgorith
     let timer: ReturnType<typeof setTimeout>;
 
     const runMap = () => {
-      const comparison = compareSearches(generateMap(grid, terminal, socialCount), grid, searchAlgorithm)?.comparison;
+      const comparison = compareSearches(generateMap(grid, terminal, iconCount), grid, searchAlgorithm)?.comparison;
 
       // Maps without a path are skipped, same as on screen
       if (comparison) {
@@ -60,7 +65,7 @@ export function useSearchAverage(grid: Grid, socialCount: number, searchAlgorith
 
     timer = setTimeout(runBurst, 10);
     return () => clearTimeout(timer);
-  }, [grid, socialCount, searchAlgorithm]);
+  }, [grid, iconCount, searchAlgorithm, enabled]);
 
   return average;
 }

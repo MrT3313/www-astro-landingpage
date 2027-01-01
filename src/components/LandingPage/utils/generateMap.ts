@@ -8,7 +8,7 @@ interface Bounds {
 }
 
 export interface GridMap {
-  socialPositions: Node[]; // Top-left cell of each 2x2 icon that could be placed
+  iconPositions: Node[]; // Top-left cell of each 2x2 icon that could be placed
   randomWalls: Wall[]; // The walls that render gray
   searchWalls: Wall[]; // Everything the search has to avoid: random walls, icons and terminal
   start: Node;
@@ -17,7 +17,7 @@ export interface GridMap {
 
 const WALL_DENSITY = 0.30;
 
-export function generateMap(grid: Grid, terminal: Bounds, socialCount: number): GridMap {
+export function generateMap(grid: Grid, terminal: Bounds, iconCount: number): GridMap {
   const { cols, rows } = grid;
   const key = (x: number, y: number) => `${x},${y}`;
   const blocked = new Set<string>();
@@ -34,9 +34,9 @@ export function generateMap(grid: Grid, terminal: Bounds, socialCount: number): 
     }
   }
 
-  // 1. Place social icons first, each on a clear 2x2 area
-  const socialPositions: Node[] = [];
-  for (let i = 0; i < socialCount; i++) {
+  // 1. Place icons first, each on a clear 2x2 area
+  const iconPositions: Node[] = [];
+  for (let i = 0; i < iconCount; i++) {
     for (let attempts = 0; attempts < 500; attempts++) {
       const x = Math.floor(Math.random() * (cols - 1));
       const y = Math.floor(Math.random() * (rows - 1));
@@ -44,7 +44,7 @@ export function generateMap(grid: Grid, terminal: Bounds, socialCount: number): 
       if (cells.some(([cx, cy]) => blocked.has(key(cx, cy)))) continue;
 
       cells.forEach(([cx, cy]) => block(cx, cy));
-      socialPositions.push({ x, y });
+      iconPositions.push({ x, y });
       break;
     }
   }
@@ -61,7 +61,7 @@ export function generateMap(grid: Grid, terminal: Bounds, socialCount: number): 
   };
 
   // 2. Fill part of the remaining space with random walls
-  const availableCells = cols * rows - terminal.width * terminal.height - socialPositions.length * 4;
+  const availableCells = cols * rows - terminal.width * terminal.height - iconPositions.length * 4;
   const randomWalls: Wall[] = [];
   for (let i = 0; i < Math.floor(availableCells * WALL_DENSITY); i++) {
     const { x, y } = getRandomOpenPoint();
@@ -70,5 +70,5 @@ export function generateMap(grid: Grid, terminal: Bounds, socialCount: number): 
   }
 
   // 3. Place start and end on open cells
-  return { socialPositions, randomWalls, searchWalls, start: getRandomOpenPoint(), end: getRandomOpenPoint() };
+  return { iconPositions, randomWalls, searchWalls, start: getRandomOpenPoint(), end: getRandomOpenPoint() };
 }

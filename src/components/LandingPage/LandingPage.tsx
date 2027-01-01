@@ -1,13 +1,13 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import MockTerminal from './MockTerminal';
 import { AStarSearch } from '../../algorithms/search/index';
-import SearchComparison from './SearchComparison';
+import ComparisonPanel from './ComparisonPanel';
 import { useSearchAverage } from './hooks/useSearchAverage';
 import { calculateTerminalBounds } from './utils/terminalSizing';
 import { generateMap } from './utils/generateMap';
 import { compareSearches, type Comparison } from './utils/compareSearches';
 import type { Node, Grid, Wall } from '../../algorithms/search/types/index';
-import { Github, Linkedin, Mail, FileText, type LucideIcon } from 'lucide-react';
+import { Github, Linkedin, Mail, FileText, Route, type LucideIcon } from 'lucide-react';
 import cx from 'classnames';
 
 interface LandingPageProps {
@@ -15,12 +15,12 @@ interface LandingPageProps {
   searchAlgorithm?: typeof AStarSearch;
 }
 
-interface SocialNode {
+interface IconNode {
   id: string;
   x: number;
   y: number;
   icon: LucideIcon;
-  url: string;
+  url?: string; // Without one, the icon opens the comparison panel
   label: string;
 }
 
@@ -32,6 +32,12 @@ const SOCIAL_LINKS = [
   // { id: 'resume', icon: FileText, url: '/resume.pdf', label: 'Resume' },
 ];
 
+// Everything that gets a 2x2 spot on the grid
+const GRID_ICONS: Omit<IconNode, 'x' | 'y'>[] = [
+  ...SOCIAL_LINKS,
+  { id: 'comparison', icon: Route, label: 'How this search works' },
+];
+
 export default function LandingPage({ debug = false, searchAlgorithm = AStarSearch }: LandingPageProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
@@ -41,7 +47,7 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
   
   // State for grid items
   const [dynamicWalls, setDynamicWalls] = useState<Wall[]>([]);
-  const [socialNodes, setSocialNodes] = useState<SocialNode[]>([]);
+  const [iconNodes, setIconNodes] = useState<IconNode[]>([]);
   const [terminalBounds, setTerminalBounds] = useState({ x: 0, y: 0, width: 0, height: 0 });
   
   const [startPoint, setStartPoint] = useState<Node | null>(null);
@@ -61,7 +67,16 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
   const [currentSearchIndex, setCurrentSearchIndex] = useState(0);
   const [currentPathIndex, setCurrentPathIndex] = useState(0);
   
-  const searchAverage = useSearchAverage(grid, SOCIAL_LINKS.length, searchAlgorithm);
+  // Comparison panel. The average is only worked out once someone has opened it.
+  const [isPanelOpen, setIsPanelOpen] = useState(false);
+  const [hasOpenedPanel, setHasOpenedPanel] = useState(false);
+  const searchAverage = useSearchAverage(grid, GRID_ICONS.length, searchAlgorithm, hasOpenedPanel);
+
+  const openPanel = () => {
+    setIsPanelOpen(true);
+    setHasOpenedPanel(true);
+  };
+  const closePanel = useCallback(() => setIsPanelOpen(false), []);
 
   // Phase control
   const [phase, setPhase] = useState('SETUP');
@@ -142,7 +157,7 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
           setPhase('SETUP');
           setSearchedNodes([]);
           setFinalPath([]);
-          setSocialNodes([]);
+          setIconNodes([]);
           setIsWiping(false);
           setCurrentSearchIndex(0);
           setCurrentPathIndex(0);
@@ -189,14 +204,14 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
     setTerminalBounds(currentTerminalBounds);
     
     // 2. Generate maps until one has a path
-    let map = generateMap(grid, currentTerminalBounds, SOCIAL_LINKS.length);
+    let map = generateMap(grid, currentTerminalBounds, GRID_ICONS.length);
     let searches = compareSearches(map, grid, searchAlgorithm);
     for (let attempts = 1; !searches && attempts < 50; attempts++) {
-      map = generateMap(grid, currentTerminalBounds, SOCIAL_LINKS.length);
+      map = generateMap(grid, currentTerminalBounds, GRID_ICONS.length);
       searches = compareSearches(map, grid, searchAlgorithm);
     }
 
-    setSocialNodes(map.socialPositions.map((position, i) => ({ ...SOCIAL_LINKS[i], ...position })));
+    setIconNodes(map.iconPositions.map((position, i) => ({ ...GRID_ICONS[i], ...position })));
     setDynamicWalls(map.randomWalls);
     setStartPoint(map.start);
     setEndPoint(map.end);
@@ -293,14 +308,15 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
   useEffect(() => {
     if (phase !== 'PAUSE') return;
     if (isResizing) return;
+    if (isPanelOpen) return; // Hold the finished map while someone is reading about it
     
     const timer = setTimeout(() => {
       setPhase('WIPE');
       setIsWiping(true);
-    }, 5000);
+    }, 2000);
     
     return () => clearTimeout(timer);
-  }, [phase, isResizing]);
+  }, [phase, isResizing, isPanelOpen]);
 
   // WIPE - clear and restart
   useEffect(() => {
@@ -363,8 +379,8 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
     };
   }, []);
 
-  // The comparison is only revealed once the path has been drawn
-  const isComplete = phase === 'PAUSE' || phase === 'WIPE';
+  // This map's comparison is only revealed once its path has been drawn
+  const revealedComparison = phase === 'PAUSE' || phase === 'WIPE' ? comparison : null;
 
   return (
     <div 
@@ -410,8 +426,8 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
             />
           ))}
           
-          {/* Social Icons - Rendered over the grid */}
-          {socialNodes.map((node) => {
+          {/* Icons - Rendered over the grid */}
+          {iconNodes.map((node) => {
             const Icon = node.icon;
             return (
               <foreignObject
@@ -428,8 +444,10 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
                   overflow: 'visible'
                 }}
               >
-                <div 
-                  onClick={() => window.open(node.url, '_blank')}
+                <button 
+                  type="button"
+                  aria-label={node.label}
+                  onClick={() => node.url ? window.open(node.url, '_blank') : openPanel()}
                   className="w-full h-full flex items-center justify-center cursor-pointer group relative"
                   style={{ overflow: 'visible' }}
                 >
@@ -437,13 +455,16 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
                   <div className={cx(
                     "absolute", 
                     "inset-0", 
-                    "bg-[#fff]/70", 
+                    node.url ? "bg-[#fff]/70" : "bg-black border border-mock-terminal-border", 
                     "rounded-sm")} 
                   />
                   
                   {/* The Icon */}
                   <Icon 
-                    className="relative z-10 w-8 h-8 text-black group-hover:scale-110 transition-all duration-200" 
+                    className={cx(
+                      "relative z-10 w-8 h-8 group-hover:scale-110 transition-all duration-200",
+                      node.url ? "text-black" : "text-text-neon-green"
+                    )}
                     strokeWidth={1.5}
                   />
                   
@@ -451,13 +472,13 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
                   <div className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 text-xs text-white opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap bg-black px-2.5 py-1.5 rounded shadow-lg z-50">
                     {node.label}
                   </div>
-                </div>
+                </button>
               </foreignObject>
             );
           })}
 
           {/* Skipped nodes - searched by raw A* but not by ours */}
-          {isComplete && comparison?.skipped.map((node) => (
+          {isPanelOpen && revealedComparison?.skipped.map((node) => (
             <rect
               key={`skipped-${node.x}-${node.y}`}
               x={node.x * cellWidth + cellWidth * 0.1}
@@ -564,12 +585,18 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
         terminalBounds={terminalBounds} 
         cellWidth={cellWidth} 
         cellHeight={cellHeight} 
-      >
-        <SearchComparison
-          comparison={isComplete ? comparison : null}
+      />
+
+      {isPanelOpen && (
+        <ComparisonPanel
+          terminalBounds={terminalBounds}
+          cellWidth={cellWidth}
+          cellHeight={cellHeight}
+          comparison={revealedComparison}
           average={searchAverage}
+          onClose={closePanel}
         />
-      </MockTerminal>
+      )}
 
       <div className="absolute bottom-8 left-1/2 transform -translate-x-1/2 z-30">
         <div 

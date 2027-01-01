@@ -62,8 +62,8 @@ const TERMINAL_CONFIG: Record<BreakpointName, BreakpointConfig> = {
         minCols: 10,
         maxCols: null,
         marginRows: 2,
-        minRows: 14,
-        maxRows: 14,
+        minRows: 10,
+        maxRows: 10,
     },
     
     // 640-767px - phones landscape
@@ -72,8 +72,8 @@ const TERMINAL_CONFIG: Record<BreakpointName, BreakpointConfig> = {
         minCols: 12,
         maxCols: null,
         marginRows: 2,
-        minRows: 11,
-        maxRows: 11,
+        minRows: 9,
+        maxRows: 9,
     },
     
     // 768-1023px - tablets
@@ -82,8 +82,8 @@ const TERMINAL_CONFIG: Record<BreakpointName, BreakpointConfig> = {
         minCols: 23,
         maxCols: 23,
         marginRows: 2,
-        minRows: 12,
-        maxRows: 12,
+        minRows: 9,
+        maxRows: 9,
     },
     
     // 1024-1279px - laptops
@@ -92,8 +92,8 @@ const TERMINAL_CONFIG: Record<BreakpointName, BreakpointConfig> = {
         minCols: 23,
         maxCols: 23,
         marginRows: 2,
-        minRows: 13,
-        maxRows: 13,
+        minRows: 10,
+        maxRows: 10,
     },
     
     // 1280-1535px - desktops
@@ -102,8 +102,8 @@ const TERMINAL_CONFIG: Record<BreakpointName, BreakpointConfig> = {
         minCols: 23,
         maxCols: 23,
         marginRows: 2,
-        minRows: 14,
-        maxRows: 14,
+        minRows: 10,
+        maxRows: 10,
     },
     
     // >= 1536px - large desktops
@@ -112,8 +112,8 @@ const TERMINAL_CONFIG: Record<BreakpointName, BreakpointConfig> = {
         minCols: 25,
         maxCols: 25,
         marginRows: 2,
-        minRows: 14,
-        maxRows: 14,
+        minRows: 10,
+        maxRows: 10,
     },
   };
   
