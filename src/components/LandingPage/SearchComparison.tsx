@@ -32,7 +32,7 @@ export default function SearchComparison({ exploredSoFar, comparison, average }:
                 {comparison.rawExplored} raw A*
               </span>
               <span>
-                {comparison.extraSteps === 0 ? 'shortest path' : `+${comparison.extraSteps} steps longer`}
+                {comparison.extraSteps === 0 ? 'shortest path' : `path +${comparison.extraSteps} vs shortest`}
               </span>
             </>
           )}
