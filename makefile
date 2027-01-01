@@ -1,8 +1,11 @@
-phony: i ri
+.PHONY: i ci ri dev build
 
 # PACKAGES ####################################################################
 i:
 	npm install
+
+ci:
+	npm ci
 
 ri:
 	rm -rf node_modules package-lock.json
@@ -11,3 +14,6 @@ ri:
 # DEVELOPMENT #################################################################
 dev:
 	npm run dev
+
+build:
+	npm run build
