@@ -1,13 +1,16 @@
 import { getNeighbors } from './utils/index';
 import type { Node, Grid, Wall, PathResult } from './types/index';
 
-// Once the search is within LOCAL_RADIUS cells of the goal, it keeps exploring there
-// before going back to the rest of the grid.
-const LOCAL_RADIUS = 8;
+// Both are fractions of (cols + rows), so "local" scales with the screen size.
+// e.g. a 57x36 desktop grid gives 8 and 12 cells, a 15x33 phone grid gives 4 and 6.
 
-// ...but only while the local option's f_cost is within MAX_DETOUR of the best f_cost anywhere.
-// This also caps the final path at MAX_DETOUR steps longer than the shortest one.
-const MAX_DETOUR = 12;
+// Once the search is this close to the goal, it keeps exploring there before going
+// back to the rest of the grid.
+const LOCAL_RADIUS_RATIO = 0.085;
+
+// ...but only while the local option's f_cost is within this much of the best f_cost anywhere.
+// This also caps how much longer the final path can be than the shortest one.
+const MAX_DETOUR_RATIO = 0.13;
 
 export class AStarSearch {
   private grid: Grid;
@@ -36,6 +39,9 @@ export class AStarSearch {
     // f_cost: g_cost + h_cost (total estimated cost through node)
     const fScore = new Map<string, number>();
 
+    const localRadius = Math.round((cols + rows) * LOCAL_RADIUS_RATIO);
+    const maxDetour = Math.round((cols + rows) * MAX_DETOUR_RATIO);
+
     const key = (node: Node): string => `${node.x},${node.y}`;
     
     gScore.set(key(start), 0);
@@ -49,9 +55,9 @@ export class AStarSearch {
       );
 
       // Prefer the best node near the goal, otherwise take the best node overall
-      const maxLocalFScore = (fScore.get(key(openSet[0])) ?? Infinity) + MAX_DETOUR;
+      const maxLocalFScore = (fScore.get(key(openSet[0])) ?? Infinity) + maxDetour;
       const localIndex = openSet.findIndex(n =>
-        this.heuristic(n, end) <= LOCAL_RADIUS && (fScore.get(key(n)) ?? Infinity) <= maxLocalFScore
+        this.heuristic(n, end) <= localRadius && (fScore.get(key(n)) ?? Infinity) <= maxLocalFScore
       );
       const [current] = openSet.splice(Math.max(localIndex, 0), 1);
       
