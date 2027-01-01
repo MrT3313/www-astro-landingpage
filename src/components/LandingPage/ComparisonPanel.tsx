@@ -8,7 +8,7 @@ interface ComparisonPanelProps {
   terminalBounds: { x: number; y: number; width: number; height: number };
   cellWidth: number;
   cellHeight: number;
-  comparison: Comparison | null; // null until this map's path has been drawn
+  comparison: Comparison | null; // null until this map's path starts drawing
   average: SearchAverage | null; // null until all of its maps have been run
   onClose: () => void;
 }
@@ -36,31 +36,29 @@ function formatDifference(ours: number, raw: number) {
 
 interface RowProps {
   label: ReactNode;
-  ours?: number; // Missing until the average is ready
-  raw?: number;
-  unit?: string;
+  explored?: number; // Missing until the average is ready
+  rawExplored?: number; // Left out on raw A*'s own row
+  path?: string;
 }
 
-function Row({ label, ours, raw, unit = '' }: RowProps) {
-  const isReady = ours !== undefined && raw !== undefined;
-
+function Row({ label, explored, rawExplored, path }: RowProps) {
   return (
     <tr>
-      <th scope="row" className="font-normal text-left md:min-w-[18ch]">{label}</th>
+      <th scope="row" className="font-normal text-left">{label}</th>
       <td className="text-right pl-1 md:pl-6">
-        {isReady ? `${ours}${unit}` : '...'}{' '}
+        {explored ?? '...'}{' '}
         {/* Fixed width, so the values stay lined up */}
         <span className="inline-block min-w-[4ch] text-white">
-          {isReady && formatDifference(ours, raw)}
+          {explored !== undefined && rawExplored !== undefined && formatDifference(explored, rawExplored)}
         </span>
       </td>
-      <td className="text-right pl-1 md:pl-6">{raw === undefined ? '...' : `${raw}${unit}`}</td>
+      <td className="text-right pl-1 md:pl-6">{path ?? '...'}</td>
     </tr>
   );
 }
 
 // Opens over the terminal, which the search already avoids, so it never hides the map.
-// Shows the average while a search is running, then this map's result once it's done.
+// Shows the average while a search is running, then this map's result as its path is drawn.
 export default function ComparisonPanel({
   terminalBounds,
   cellWidth,
@@ -76,6 +74,14 @@ export default function ComparisonPanel({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
+
+  const rawExplored = (comparison ?? average)?.raw.explored;
+  const getValues = (search: 'raw' | 'tieBreak' | 'ours') => ({
+    explored: (comparison ?? average)?.[search].explored,
+    path: comparison
+      ? `${comparison[search].pathLength}`
+      : average ? `${average[search].percentShortest}%` : undefined,
+  });
 
   return (
     <div
@@ -103,12 +109,12 @@ export default function ComparisonPanel({
         </button>
       </div>
 
-      <div className="flex flex-col flex-1 justify-center gap-3 px-3 md:px-4 py-3 text-[11px] leading-4 md:text-sm md:leading-5 text-terminal-output">
+      <div className="flex flex-col flex-1 justify-center gap-2 md:gap-3 px-3 md:px-4 py-1.5 md:py-3 text-[11px] leading-4 md:text-sm md:leading-5 text-terminal-output">
         <p>
-          This is A*, tuned to finish looking{' '}
+          This is A* with two tweaks. Ties go to the square closest to the target.
+          Once{' '}
           <span className="text-grid-end-cell-border border-b border-dashed">near the target</span>
-          {' '}before searching elsewhere.
-          It usually searches less, but can miss the shortest path.
+          , it looks there first, but can miss the shortest path.
         </p>
         <table className="w-full md:w-auto md:self-start whitespace-nowrap">
           <thead>
@@ -117,31 +123,33 @@ export default function ComparisonPanel({
                 {comparison ? 'this map' : <Label short="avg of 100" full="avg of 100 maps" />}
               </th>
               <th scope="col" className="font-normal text-right pl-1 md:pl-6">
-                <Swatch className="bg-grid-cell-resting border-grid-cell-selected" />
-                ours
+                <Label short="searched" full="squares searched" />
               </th>
               <th scope="col" className="font-normal text-right pl-1 md:pl-6">
-                <Swatch className="border-dashed border-grid-cell-skipped" />
-                raw A*
+                {comparison ? <Label short="path" full="path length" /> : <Label short="shortest" full="found shortest" />}
               </th>
             </tr>
           </thead>
           <tbody>
             <Row
-              label={<Label short="searched" full="squares searched" />}
-              ours={comparison?.explored ?? average?.explored}
-              raw={comparison?.rawExplored ?? average?.rawExplored}
+              label={<><Swatch className="border-dashed border-grid-cell-skipped" />raw A*</>}
+              {...getValues('raw')}
             />
-            {comparison ? (
-              <Row label="path length" ours={comparison.pathLength} raw={comparison.rawPathLength} />
-            ) : (
-              <Row
-                label={<Label short="shortest" full="found shortest" />}
-                ours={average?.percentShortest}
-                raw={100} // Raw A* always finds a shortest path
-                unit="%"
-              />
-            )}
+            <Row
+              label={<><Swatch className="border-transparent" /><Label short="tie-break" full="+ tie-break" /></>}
+              {...getValues('tieBreak')}
+              rawExplored={rawExplored}
+            />
+            <Row
+              label={
+                <>
+                  <Swatch className="bg-grid-cell-resting border-grid-cell-selected" />
+                  <Label short="ours" full="+ near target (ours)" />
+                </>
+              }
+              {...getValues('ours')}
+              rawExplored={rawExplored}
+            />
           </tbody>
         </table>
       </div>
