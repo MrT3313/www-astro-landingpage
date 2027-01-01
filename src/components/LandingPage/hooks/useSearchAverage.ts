@@ -5,15 +5,16 @@ import { generateMap } from '../utils/generateMap';
 import { compareSearches } from '../utils/compareSearches';
 
 const MAP_COUNT = 100;
+const BURST_MS = 8; // Half a frame, so the animation stays smooth
 
 export interface SearchAverage {
-  maps: number;
-  percentFewer: number;
+  explored: number;
+  rawExplored: number;
   percentShortest: number;
 }
 
-// Compares both searches on random maps of the visitor's grid size. Runs one map
-// at a time so the page stays responsive, and returns null until all are done.
+// Compares both searches on random maps of the visitor's grid size. Runs in short
+// bursts so the page stays responsive, and returns null until all are done.
 export function useSearchAverage(grid: Grid, socialCount: number, searchAlgorithm: typeof AStarSearch) {
   const [average, setAverage] = useState<SearchAverage | null>(null);
 
@@ -28,7 +29,7 @@ export function useSearchAverage(grid: Grid, socialCount: number, searchAlgorith
     let shortest = 0;
     let timer: ReturnType<typeof setTimeout>;
 
-    const runNext = () => {
+    const runMap = () => {
       const comparison = compareSearches(generateMap(grid, terminal, socialCount), grid, searchAlgorithm)?.comparison;
 
       // Maps without a path are skipped, same as on screen
@@ -36,21 +37,28 @@ export function useSearchAverage(grid: Grid, socialCount: number, searchAlgorith
         maps++;
         explored += comparison.explored;
         rawExplored += comparison.rawExplored;
-        if (comparison.extraSteps === 0) shortest++;
+        if (comparison.pathLength === comparison.rawPathLength) shortest++;
       }
+    };
+
+    const runBurst = () => {
+      const burstEnd = performance.now() + BURST_MS;
+      do {
+        runMap();
+      } while (maps < MAP_COUNT && performance.now() < burstEnd);
 
       if (maps < MAP_COUNT) {
-        timer = setTimeout(runNext, 10);
+        timer = setTimeout(runBurst, 10);
       } else {
         setAverage({
-          maps,
-          percentFewer: Math.round((1 - explored / rawExplored) * 100),
+          explored: Math.round(explored / maps),
+          rawExplored: Math.round(rawExplored / maps),
           percentShortest: Math.round((shortest / maps) * 100),
         });
       }
     };
 
-    timer = setTimeout(runNext, 10);
+    timer = setTimeout(runBurst, 10);
     return () => clearTimeout(timer);
   }, [grid, socialCount, searchAlgorithm]);
 

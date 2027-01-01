@@ -4,7 +4,8 @@ import type { GridMap } from './generateMap';
 export interface Comparison {
   explored: number;
   rawExplored: number;
-  extraSteps: number; // How much longer our path is than the shortest one
+  pathLength: number; // In steps, so one less than the number of cells
+  rawPathLength: number; // Always the shortest possible
   skipped: Node[]; // Cells raw A* searched and ours didn't
 }
 
@@ -26,8 +27,8 @@ export function compareSearches(
     comparison: {
       explored: result.searchSteps.length,
       rawExplored: raw.searchSteps.length,
-      // Raw A* always finds a shortest path, so its length is the one to beat
-      extraSteps: result.path.length - raw.path.length,
+      pathLength: result.path.length - 1,
+      rawPathLength: raw.path.length - 1,
       skipped: raw.searchSteps.filter(({ x, y }) => !explored.has(`${x},${y}`)),
     },
   };

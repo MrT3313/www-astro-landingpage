@@ -566,7 +566,6 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
         cellHeight={cellHeight} 
       >
         <SearchComparison
-          exploredSoFar={searchedNodes.length}
           comparison={isComplete ? comparison : null}
           average={searchAverage}
         />
