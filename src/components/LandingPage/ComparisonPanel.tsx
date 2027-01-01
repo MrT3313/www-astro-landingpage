@@ -90,7 +90,9 @@ export default function ComparisonPanel({
 
       <div className="flex flex-col flex-1 justify-center gap-3 px-4 py-3 text-[11px] leading-4 md:text-sm md:leading-5 text-terminal-output">
         <p>
-          This is A*, tuned to finish looking near the target before searching elsewhere.
+          This is A*, tuned to finish looking{' '}
+          <span className="text-grid-end-cell-border border-b border-dashed">near the target</span>
+          {' '}before searching elsewhere.
           It usually searches less, but can miss the shortest path.
         </p>
         <table className="w-full md:w-auto md:self-start whitespace-nowrap">

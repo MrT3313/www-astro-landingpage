@@ -12,6 +12,11 @@ const LOCAL_RADIUS_RATIO = 0.085;
 // This also caps how much longer the final path can be than the shortest one.
 const MAX_DETOUR_RATIO = 0.13;
 
+// How many steps from the goal (across plus down, ignoring walls) count as "local"
+export function getLocalRadius(cols: number, rows: number): number {
+  return Math.round((cols + rows) * LOCAL_RADIUS_RATIO);
+}
+
 export class AStarSearch {
   private grid: Grid;
   private walls: Set<string>;
@@ -39,7 +44,7 @@ export class AStarSearch {
     // f_cost: g_cost + h_cost (total estimated cost through node)
     const fScore = new Map<string, number>();
 
-    const localRadius = Math.round((cols + rows) * LOCAL_RADIUS_RATIO);
+    const localRadius = getLocalRadius(cols, rows);
     const maxDetour = Math.round((cols + rows) * MAX_DETOUR_RATIO);
 
     const key = (node: Node): string => `${node.x},${node.y}`;

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import MockTerminal from './MockTerminal';
 import { AStarSearch } from '../../algorithms/search/index';
 import ComparisonPanel from './ComparisonPanel';
+import LocalArea from './LocalArea';
 import { useSearchAverage } from './hooks/useSearchAverage';
 import { calculateTerminalBounds } from './utils/terminalSizing';
 import { generateMap } from './utils/generateMap';
@@ -426,6 +427,11 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
             />
           ))}
           
+          {/* Local area - what the search counts as near the target */}
+          {isPanelOpen && endPoint && !isWiping && (
+            <LocalArea target={endPoint} grid={grid} cellWidth={cellWidth} cellHeight={cellHeight} />
+          )}
+
           {/* Icons - Rendered over the grid */}
           {iconNodes.map((node) => {
             const Icon = node.icon;

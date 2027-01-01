@@ -20,6 +20,7 @@ Hex Colors w/ Opacity: RRGGBBAA
     --color-neon-green: 0 255 65;
     --color-light-green: 134 239 172;
     --color-dull-green: 34 197 94;
+    --color-target: 168 85 247; /* target dot and the local area around it */
 
     /* GRID */
     --color-grid-border: rgb(var(--color-grey) / 0.5);  
@@ -31,8 +32,10 @@ Hex Colors w/ Opacity: RRGGBBAA
     --color-grid-cell-path-selected: rgb(var(--color-neon-gold) / 0.9);
     --color-grid-start-cell-fill: #3b82f699;
     --color-grid-start-cell-border: #3b82f6FF;
-    --color-grid-end-cell-fill: #a855f799;
-    --color-grid-end-cell-border: #a855f7FF;
+    --color-grid-end-cell-fill: rgb(var(--color-target) / 0.6);
+    --color-grid-end-cell-border: rgb(var(--color-target));
+    --color-grid-local-area-fill: rgb(var(--color-target) / 0.15);
+    --color-grid-local-area-border: rgb(var(--color-target) / 0.9);
 
     /* MOCK TERMINAL */
     --color-mock-terminal-border: rgb(var(--color-dull-green) / 0.7);
