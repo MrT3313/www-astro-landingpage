@@ -8,7 +8,7 @@ interface ComparisonPanelProps {
   terminalBounds: { x: number; y: number; width: number; height: number };
   cellWidth: number;
   cellHeight: number;
-  comparison: Comparison | null; // null until this map's path has been drawn
+  comparison: Comparison | null; // null until this map's path starts drawing
   average: SearchAverage | null; // null until all of its maps have been run
   onClose: () => void;
 }
@@ -58,7 +58,7 @@ function Row({ label, explored, rawExplored, path }: RowProps) {
 }
 
 // Opens over the terminal, which the search already avoids, so it never hides the map.
-// Shows the average while a search is running, then this map's result once it's done.
+// Shows the average while a search is running, then this map's result as its path is drawn.
 export default function ComparisonPanel({
   terminalBounds,
   cellWidth,

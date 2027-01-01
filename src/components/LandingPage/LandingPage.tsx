@@ -380,8 +380,8 @@ export default function LandingPage({ debug = false, searchAlgorithm = AStarSear
     };
   }, []);
 
-  // This map's comparison is only revealed once its path has been drawn
-  const revealedComparison = phase === 'PAUSE' || phase === 'WIPE' ? comparison : null;
+  // This map's comparison is only revealed once the search is done and its path starts drawing
+  const revealedComparison = phase === 'PATH' || phase === 'PAUSE' || phase === 'WIPE' ? comparison : null;
 
   return (
     <div 
